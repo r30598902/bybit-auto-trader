@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>{{ title }}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="15">
+  <style>
+    :root{
+      --bg:#0a1020;--card:#121b31;--line:#243452;--muted:#94a8cc;--text:#eff5ff;
+      --green:#22c55e;--red:#ef4444;--yellow:#f59e0b;--blue:#60a5fa;--purple:#a78bfa;
+    }
+    *{box-sizing:border-box} body{margin:0;font-family:Inter,Arial,sans-serif;background:linear-gradient(180deg,#08101d,#0b1220 40%,#111827);color:var(--text)}
+    .wrap{max-width:1320px;margin:0 auto;padding:24px}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+    .title{font-size:32px;font-weight:900}
+    .sub{color:var(--muted);margin-top:6px}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+    .grid2{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}
+    @media(max-width:1200px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}}
+    @media(max-width:620px){.grid{grid-template-columns:1fr}}
+    .card{background:rgba(18,27,49,.97);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+    .label{color:var(--muted);font-size:12px;margin-bottom:8px;text-transform:uppercase;letter-spacing:.9px}
+    .value{font-size:30px;font-weight:900}
+    .muted{color:var(--muted)} .ok{color:var(--green)} .bad{color:var(--red)} .warn{color:var(--yellow)}
+    .btn{padding:12px 18px;border:0;border-radius:12px;font-weight:900;cursor:pointer}
+    .start{background:var(--green);color:#05240f}.stop{background:var(--red);color:#2c0808}
+    .badge,.pill{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:#18233a;border:1px solid var(--line)}
+    .dot{width:10px;height:10px;border-radius:50%}.dot.ok{background:var(--green)}.dot.bad{background:var(--red)}
+    table{width:100%;border-collapse:collapse} th,td{padding:11px;border-bottom:1px solid var(--line);text-align:left;font-size:14px;vertical-align:top}
+    th{color:#a9bbdc;font-weight:700} tr:hover td{background:rgba(255,255,255,.02)}
+    pre{white-space:pre-wrap;word-break:break-word;background:#0d1423;border:1px solid var(--line);padding:12px;border-radius:12px}
+    .small{font-size:12px}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="title">{{ title }}</div>
+      <div class="sub">
+        Символ: <b>{{ symbol }}</b> ·
+        Режим:
+        {% if use_testnet %}<span class="warn">TESTNET</span>{% else %}<span class="bad">REAL</span>{% endif %}
+        · Профиль: <b>{{ mode }}</b>
+        · Telegram:
+        {% if telegram_enabled %}<span class="ok">ON</span>{% else %}<span class="muted">OFF</span>{% endif %}
+      </div>
+    </div>
+    <div class="row">
+      <form method="post" action="/start"><button class="btn start" type="submit">Start Bot</button></form>
+      <form method="post" action="/stop"><button class="btn stop" type="submit">Stop Bot</button></form>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="label">Статус</div><div class="value {% if state.running %}ok{% else %}bad{% endif %}">{% if state.running %}RUNNING{% else %}STOPPED{% endif %}</div><div class="small muted" style="margin-top:8px">Последний цикл: {{ state.last_cycle_at or '-' }}</div></div>
+    <div class="card"><div class="label">Equity</div><div class="value">{{ '%.4f'|format(equity) }} <span class="small muted">USDT</span></div><div class="small muted" style="margin-top:8px">Риск: {{ risk_percent }}%</div></div>
+    <div class="card"><div class="label">Рынок</div><div class="value">{{ '%.4f'|format(price) }}</div><div class="small muted" style="margin-top:8px">ТФ: {{ timeframe }}m</div></div>
+    <div class="card"><div class="label">Плечо</div><div class="value">{{ max_leverage }}x</div><div class="small muted" style="margin-top:8px">Сделок сегодня: {{ state.trades_today }}/{{ max_trades_per_day }}</div></div>
+    <div class="card"><div class="label">Статистика</div><div class="value">{{ stats.total or 0 }}</div><div class="small muted" style="margin-top:8px">Всего записей в журнале сделок</div></div>
+  </div>
+
+  <div class="grid2" style="margin-top:16px">
+    <div class="card">
+      <div class="label">Текущая позиция</div>
+      {% if state.current_position %}
+        <pre>{{ state.current_position }}</pre>
+      {% else %}
+        <div class="muted">Открытой позиции нет</div>
+      {% endif %}
+    </div>
+    <div class="card">
+      <div class="label">Система</div>
+      <div class="row" style="margin-bottom:10px">
+        <span class="badge"><span class="dot {% if state.running %}ok{% else %}bad{% endif %}"></span>{% if state.running %}Бот активен{% else %}Бот остановлен{% endif %}</span>
+        <span class="pill">Auto refresh 15s</span>
+      </div>
+      <div class="muted">Последний сигнал:</div>
+      <div style="margin-top:8px">{{ state.last_signal }}</div>
+      <div class="muted" style="margin-top:12px">Последняя ошибка:</div>
+      {% if state.last_error %}
+        <div class="bad" style="margin-top:8px">{{ state.last_error }}</div>
+      {% else %}
+        <div class="muted" style="margin-top:8px">Ошибок нет</div>
+      {% endif %}
+      <div class="muted" style="margin-top:12px">Команды Telegram:</div>
+      <div class="small" style="margin-top:8px">/status /startbot /stopbot /help</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="label">Последние сделки</div>
+    <table>
+      <thead>
+        <tr><th>Время</th><th>Символ</th><th>Стратегия</th><th>Сторона</th><th>Qty</th><th>Entry</th><th>SL</th><th>TP</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for t in trades %}
+        <tr>
+          <td>{{ t.ts }}</td><td>{{ t.symbol }}</td><td>{{ t.strategy }}</td><td>{{ t.side }}</td><td>{{ t.qty }}</td>
+          <td>{{ t.entry_price }}</td><td>{{ t.stop_loss }}</td><td>{{ t.take_profit }}</td><td><span class="pill">{{ t.status }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="label">Логи</div>
+    <table>
+      <thead><tr><th>Время</th><th>Уровень</th><th>Сообщение</th></tr></thead>
+      <tbody>
+        {% for l in logs %}
+        <tr><td>{{ l.ts }}</td><td>{{ l.level }}</td><td>{{ l.message }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>
